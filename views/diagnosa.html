@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <title>Diagnosa Kerusakan Printer</title>
+
+  <style>
+    :root {
+      --primary: #6366f1;
+      --success: #22c55e;
+      --danger: #ef4444;
+      --dark: #0f172a;
+    }
+
+    * {
+      box-sizing: border-box;
+      font-family: "Inter", "Segoe UI", sans-serif;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: radial-gradient(circle at top, #c7d2fe, #e0f2fe, #f8fafc);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    .card {
+      width: 480px;
+      padding: 32px;
+      border-radius: 22px;
+      background: rgba(255, 255, 255, 0.75);
+      backdrop-filter: blur(18px);
+      box-shadow: 0 30px 60px rgba(0,0,0,.15);
+      animation: scaleIn .7s ease;
+    }
+
+    h2 {
+      text-align: center;
+      color: var(--dark);
+      margin-top: 0;
+    }
+
+    .progress {
+      height: 6px;
+      background: #e5e7eb;
+      border-radius: 999px;
+      overflow: hidden;
+      margin: 18px 0 30px;
+    }
+
+    .progress-bar {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--primary), #22d3ee);
+      transition: width .4s ease;
+    }
+
+    .question {
+      font-size: 19px;
+      text-align: center;
+      margin: 30px 0;
+      min-height: 60px;
+      color: #1e293b;
+      animation: fadeUp .4s ease;
+    }
+
+    .buttons {
+      display: flex;
+      justify-content: center;
+      gap: 20px;
+    }
+
+    button {
+      padding: 14px 34px;
+      font-size: 16px;
+      border-radius: 14px;
+      border: none;
+      cursor: pointer;
+      transition: all .25s ease;
+    }
+
+    .yes {
+      background: linear-gradient(135deg, #22c55e, #16a34a);
+      color: white;
+    }
+
+    .no {
+      background: linear-gradient(135deg, #ef4444, #dc2626);
+      color: white;
+    }
+
+    button:hover {
+      transform: translateY(-3px) scale(1.03);
+      box-shadow: 0 12px 25px rgba(0,0,0,.2);
+    }
+
+    button:active {
+      transform: scale(.97);
+    }
+
+    /* LOADING */
+    .loading {
+      text-align: center;
+      margin-top: 30px;
+      animation: fadeIn .4s ease;
+    }
+
+    .spinner {
+      width: 52px;
+      height: 52px;
+      border: 4px solid #e5e7eb;
+      border-top: 4px solid var(--primary);
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+      margin: auto;
+    }
+
+    .loading p {
+      margin-top: 16px;
+      color: #334155;
+    }
+
+    .result {
+      margin-top: 30px;
+      animation: fadeIn .6s ease;
+    }
+
+    .result h3 {
+      color: var(--dark);
+      border-bottom: 2px solid #e5e7eb;
+      padding-bottom: 8px;
+    }
+
+    .result li {
+      list-style: none;
+      margin: 14px 0;
+      padding: 16px;
+      background: rgba(255,255,255,.9);
+      border-radius: 14px;
+      box-shadow: 0 10px 20px rgba(0,0,0,.08);
+      animation: slideRight .4s ease forwards;
+    }
+
+    .cf {
+      margin-top: 6px;
+      font-size: 14px;
+      color: #475569;
+    }
+
+    .restart {
+      margin-top: 30px;
+      text-align: center;
+    }
+
+    .restart button {
+      background: linear-gradient(135deg, var(--primary), #3b82f6);
+      color: white;
+    }
+
+    @keyframes scaleIn {
+      from { opacity: 0; transform: scale(.9); }
+      to { opacity: 1; transform: scale(1); }
+    }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(15px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    @keyframes slideRight {
+      from { opacity: 0; transform: translateX(-15px); }
+      to { opacity: 1; transform: translateX(0); }
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+  </style>
+</head>
+
+<body>
+
+  <div class="card">
+    <h2>Diagnosa Kerusakan Printer</h2>
+
+    <div class="progress">
+      <div class="progress-bar" id="progress"></div>
+    </div>
+
+    <div id="question" class="question"></div>
+
+    <div class="buttons" id="buttons">
+      <button class="yes" onclick="answer(true)">Ya</button>
+      <button class="no" onclick="answer(false)">Tidak</button>
+    </div>
+
+    <!-- LOADING -->
+    <div class="loading" id="loading" style="display:none;">
+      <div class="spinner"></div>
+      <p>Sistem sedang melakukan inferensi...</p>
+    </div>
+
+    <!-- HASIL -->
+    <div class="result" id="result" style="display:none;">
+      <h3>Hasil Diagnosis</h3>
+      <ul id="resultList"></ul>
+
+      <div class="restart">
+        <button onclick="ulang()">Ulang Diagnosa</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let questions = [];
+    let index = 0;
+    let facts = [];
+
+    fetch("/questions")
+      .then(res => res.json())
+      .then(data => {
+        questions = data;
+        showQuestion();
+      });
+
+    function updateProgress() {
+      const percent = (index / questions.length) * 100;
+      document.getElementById("progress").style.width = percent + "%";
+    }
+
+    function showQuestion() {
+      updateProgress();
+      if (index < questions.length) {
+        const q = document.getElementById("question");
+        q.style.animation = "none";
+        q.offsetHeight;
+        q.style.animation = "fadeUp .4s ease";
+        q.textContent = questions[index].text;
+      } else {
+        prosesDiagnosa();
+      }
+    }
+
+    function answer(isYes) {
+      if (isYes) {
+        facts.push(questions[index].id);
+      }
+      index++;
+      showQuestion();
+    }
+
+    function prosesDiagnosa() {
+      document.getElementById("buttons").style.display = "none";
+      document.getElementById("question").style.display = "none";
+
+      const loading = document.getElementById("loading");
+      loading.style.display = "block";
+
+      setTimeout(() => {
+        fetch("/diagnosa", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ facts })
+        })
+          .then(res => res.json())
+          .then(data => {
+            const ul = document.getElementById("resultList");
+            ul.innerHTML = "";
+
+            if (data.length === 0) {
+              ul.innerHTML = "<li>Tidak ditemukan kerusakan.</li>";
+            } else {
+              data
+                .sort((a, b) => b.cf - a.cf)
+                .forEach(d => {
+                  const li = document.createElement("li");
+                  li.innerHTML = `
+                    <strong>${d.name}</strong>
+                    <div class="cf">Tingkat Keyakinan: ${d.cf}%</div>
+                  `;
+                  ul.appendChild(li);
+                });
+            }
+
+            loading.style.display = "none";
+            document.getElementById("result").style.display = "block";
+          });
+      }, 2000); // delay loading 2 detik
+    }
+
+    function ulang() {
+      window.location.href = "/";
+    }
+  </script>
+
+</body>
+</html>
